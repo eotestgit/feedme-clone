@@ -50,10 +50,17 @@ const ERRORS: Record<ErrorCode, { title: string; description: string }> = {
 const HINT = "공개된 웹 페이지만 변환할 수 있습니다.";
 const INVALID = "http:// 또는 https://로 시작하는 올바른 주소를 입력해 주세요.";
 
+/** 페이지에 적힌 날짜를 그대로 보여준다. 시간대를 변환하면 하루가 밀릴 수 있다. */
 function formatPublished(value: string) {
-  const date = new Date(value);
+  const isoDay = value.match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+  const date = new Date(isoDay ?? value);
   if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" }).format(date);
+  return new Intl.DateTimeFormat("ko-KR", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: isoDay ? "UTC" : undefined,
+  }).format(date);
 }
 
 export function Converter() {

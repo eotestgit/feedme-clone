@@ -41,6 +41,7 @@ let user: ReturnType<typeof userEvent.setup>;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.unstubAllEnvs();
   fetchMock.mockReset();
   writeText.mockReset();
   writeText.mockResolvedValue(undefined);
@@ -117,6 +118,18 @@ describe("변환", () => {
     await convert(user);
     await screen.findByRole("heading", { name: RESULT.title });
     expect(screen.queryByText("저자")).not.toBeInTheDocument();
+  });
+
+  test.each([
+    ["2026-11-28", "2026년 11월 28일"],
+    ["2026-12-16T08:00:00+09:00", "2026년 12월 16일"],
+    ["December 4, 2026", "2026년 12월 4일"],
+  ])("게시일 %s은 페이지에 적힌 날짜 그대로 보여준다", async (published, expected) => {
+    vi.stubEnv("TZ", "Asia/Seoul");
+    respond({ ...RESULT, published });
+    render(<Converter />);
+    await convert(user);
+    expect(await screen.findByText(expected)).toBeInTheDocument();
   });
 
   test("본문의 원시 HTML과 스크립트는 실행되지 않는다", async () => {

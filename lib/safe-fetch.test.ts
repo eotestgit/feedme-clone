@@ -130,6 +130,23 @@ describe("fetchHtml", () => {
     expect(result.html).toBe("<p>x</p>");
   });
 
+  test("Content-Type의 charset대로 디코딩한다(EUC-KR)", async () => {
+    const bytes = new Uint8Array([0xc7, 0xd1, 0xb1, 0xdb]); // "한글"
+    const fetchImpl = vi.fn(async () =>
+      new Response(bytes, { headers: { "content-type": "text/html; charset=euc-kr" } }),
+    );
+    const result = await fetchHtml("https://example.com/", { fetchImpl, lookup: publicLookup });
+    expect(result.html).toBe("한글");
+  });
+
+  test("헤더에 charset이 없으면 meta charset을 따른다", async () => {
+    const head = new TextEncoder().encode('<meta charset="euc-kr"><p>');
+    const body = new Uint8Array([...head, 0xc7, 0xd1, 0xb1, 0xdb]);
+    const fetchImpl = vi.fn(async () => new Response(body, { headers: { "content-type": "text/html" } }));
+    const result = await fetchHtml("https://example.com/", { fetchImpl, lookup: publicLookup });
+    expect(result.html).toContain("한글");
+  });
+
   test("Content-Length가 상한을 넘으면 가져오지 못함이다", async () => {
     const fetchImpl = vi.fn(async () => html("x", { headers: { "content-type": "text/html", "content-length": "999999" } }));
     expect(await codeOf(fetchHtml("https://example.com/", { fetchImpl, lookup: publicLookup, maxBytes: 1000 }))).toBe("failed");

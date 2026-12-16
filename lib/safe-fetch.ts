@@ -75,6 +75,22 @@ async function assertPublicHost(url: URL, lookup: Lookup) {
   }
 }
 
+/** Content-Type의 charset, 없으면 앞부분의 <meta charset>, 둘 다 없으면 UTF-8. */
+function decodeBody(bytes: Uint8Array, contentType: string): string {
+  const fromHeader = contentType.match(/charset=["']?([\w-]+)/i)?.[1];
+  const head = new TextDecoder("latin1").decode(bytes.subarray(0, 2048));
+  const fromMeta = head.match(/<meta[^>]+charset=["']?([\w-]+)/i)?.[1];
+  for (const label of [fromHeader, fromMeta]) {
+    if (!label) continue;
+    try {
+      return new TextDecoder(label).decode(bytes);
+    } catch {
+      // 알 수 없는 인코딩 이름이면 다음 후보를 시도한다.
+    }
+  }
+  return new TextDecoder("utf-8").decode(bytes);
+}
+
 async function readLimited(response: Response, maxBytes: number): Promise<string> {
   const declared = Number(response.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > maxBytes) throw new FetchPageError("failed");
@@ -93,7 +109,7 @@ async function readLimited(response: Response, maxBytes: number): Promise<string
     }
     chunks.push(value);
   }
-  return new TextDecoder("utf-8").decode(Buffer.concat(chunks));
+  return decodeBody(Buffer.concat(chunks), response.headers.get("content-type") ?? "");
 }
 
 /**

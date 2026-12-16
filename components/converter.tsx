@@ -3,15 +3,14 @@
 import { useRef, useState } from "react";
 import { CircleAlertIcon, FileTextIcon, XIcon } from "lucide-react";
 
-import { ExportPanel } from "@/components/export-panel";
-import { MarkdownView } from "@/components/markdown-view";
+import { ArticleView } from "@/components/article-view";
+import { SaveButton } from "@/components/save-button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { buildExportMarkdown } from "@/lib/export";
 import { parseHttpUrl } from "@/lib/http-url";
 
 type Result = {
@@ -50,20 +49,7 @@ const ERRORS: Record<ErrorCode, { title: string; description: string }> = {
 const HINT = "공개된 웹 페이지만 변환할 수 있습니다.";
 const INVALID = "http:// 또는 https://로 시작하는 올바른 주소를 입력해 주세요.";
 
-/** 페이지에 적힌 날짜를 그대로 보여준다. 시간대를 변환하면 하루가 밀릴 수 있다. */
-function formatPublished(value: string) {
-  const isoDay = value.match(/^\d{4}-\d{2}-\d{2}/)?.[0];
-  const date = new Date(isoDay ?? value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("ko-KR", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-    timeZone: isoDay ? "UTC" : undefined,
-  }).format(date);
-}
-
-export function Converter() {
+export function Converter({ isSignedIn = false }: { isSignedIn?: boolean }) {
   const [url, setUrl] = useState("");
   const [inputError, setInputError] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -120,18 +106,6 @@ export function Converter() {
     setResult(null);
     setLoading(false);
   }
-
-  const meta = result
-    ? [
-        result.author && (
-          <span key="author">
-            저자 <b className="font-medium text-foreground">{result.author}</b>
-          </span>
-        ),
-        result.published && <span key="published">{formatPublished(result.published)}</span>,
-        result.wordCount > 0 && <span key="words">약 {result.wordCount.toLocaleString("ko-KR")}단어</span>,
-      ].filter(Boolean)
-    : [];
 
   return (
     <div className="flex flex-col gap-6">
@@ -217,40 +191,7 @@ export function Converter() {
       )}
 
       {result && !loading && (
-        <Card key={runId} className="gap-0 py-0">
-          <article className="flex flex-col">
-          <header className="flex flex-col gap-2 border-b px-4 pt-5 pb-4 sm:px-5">
-            <div className="flex min-w-0 items-center gap-2 text-[13px] text-muted-foreground">
-              {result.favicon ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={result.favicon} alt="" width={16} height={16} className="size-4 flex-none rounded-sm" referrerPolicy="no-referrer" />
-              ) : (
-                <span className="grid size-4 flex-none place-items-center rounded-sm bg-muted text-[10px] font-bold uppercase">
-                  {result.domain.charAt(0)}
-                </span>
-              )}
-              <span className="truncate">
-                {result.domain} · {result.url}
-              </span>
-            </div>
-            <h2 className="text-[22px] leading-snug font-semibold tracking-tight wrap-break-word">{result.title}</h2>
-            {meta.length > 0 && (
-              <div className="flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-muted-foreground">{meta}</div>
-            )}
-          </header>
-          <ExportPanel
-            exportMarkdown={buildExportMarkdown({
-              title: result.title,
-              author: result.author || undefined,
-              url: result.url,
-              markdown: result.markdown,
-            })}
-            title={result.title}
-            domain={result.domain}
-          />
-          <MarkdownView markdown={result.markdown} />
-          </article>
-        </Card>
+        <ArticleView key={runId} article={result} actions={<SaveButton article={result} isSignedIn={isSignedIn} />} />
       )}
     </div>
   );

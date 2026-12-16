@@ -9,6 +9,10 @@ vi.mock("sonner", () => ({
   Toaster: () => null,
 }));
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+const saveArticle = vi.fn();
+vi.mock("@/app/saved/actions", () => ({ saveArticle: (...a: unknown[]) => saveArticle(...a) }));
+
 import { Converter } from "@/components/converter";
 
 const RESULT = {
@@ -315,5 +319,46 @@ describe("프롬프트와 내보내기", () => {
     expect(heading.compareDocumentPosition(copy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(copy.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(copy.closest("article")!).getByRole("button", { name: "요약해줘" })).toBeInTheDocument();
+  });
+});
+
+describe("저장", () => {
+  test("로그인하지 않았으면 결과에 '로그인하고 저장' 링크가 보이고 변환은 그대로 된다", async () => {
+    respond(RESULT);
+    render(<Converter />);
+    await convert(user);
+
+    const link = await screen.findByRole("link", { name: "로그인하고 저장" });
+    expect(link).toHaveAttribute("href", "/auth/login?next=/");
+    expect(saveArticle).not.toHaveBeenCalled();
+  });
+
+  test("변환만으로는 저장하지 않고, 저장을 누르면 보이는 결과 그대로 보낸다", async () => {
+    saveArticle.mockResolvedValue({ status: "saved" });
+    respond(RESULT);
+    render(<Converter isSignedIn />);
+    await convert(user);
+
+    await screen.findByRole("heading", { name: RESULT.title });
+    expect(saveArticle).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "저장" }));
+    expect(saveArticle).toHaveBeenCalledWith(RESULT);
+    expect(await screen.findByRole("button", { name: "저장됨" })).toBeDisabled();
+  });
+
+  test("저장한 뒤 같은 주소를 다시 변환하면 다시 저장할 수 있는 상태로 보인다", async () => {
+    saveArticle.mockResolvedValue({ status: "saved" });
+    respond(RESULT);
+    respond(RESULT);
+    render(<Converter isSignedIn />);
+    await convert(user);
+    await user.click(await screen.findByRole("button", { name: "저장" }));
+    await screen.findByRole("button", { name: "저장됨" });
+
+    await user.click(screen.getByRole("button", { name: "변환" }));
+
+    expect(await screen.findByRole("button", { name: "저장" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "저장됨" })).not.toBeInTheDocument();
   });
 });

@@ -1,6 +1,11 @@
 import { Converter } from "@/components/converter";
+import { createClient } from "@/lib/supabase/server";
 
-export default function Home() {
+export default async function Home() {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const isSignedIn = Boolean(data?.claims);
+
   return (
     <main className="mx-auto flex w-full max-w-180 flex-1 flex-col gap-6 px-4 py-4 pb-12 break-keep sm:px-6">
       <div className="flex flex-col gap-1.5">
@@ -12,7 +17,7 @@ export default function Home() {
         </p>
       </div>
 
-      <Converter />
+      <Converter isSignedIn={isSignedIn} />
     </main>
   );
 }

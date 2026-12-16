@@ -132,6 +132,14 @@ describe("변환", () => {
     expect(await screen.findByText(expected)).toBeInTheDocument();
   });
 
+  test("각주 링크는 같은 탭에서 이동하고, 외부 링크만 새 탭으로 연다", async () => {
+    respond({ ...RESULT, markdown: "본문[^1] [외부](https://example.com/x)\n\n[^1]: 각주 내용" });
+    render(<Converter />);
+    await convert(user);
+    expect(await screen.findByRole("link", { name: "1" })).not.toHaveAttribute("target");
+    expect(screen.getByRole("link", { name: "외부" })).toHaveAttribute("target", "_blank");
+  });
+
   test("본문의 원시 HTML과 스크립트는 실행되지 않는다", async () => {
     respond({ ...RESULT, markdown: '<script>window.__pwned = 1</script>\n\n<img src=x onerror="window.__pwned = 1">\n\n[x](javascript:alert(1))' });
     const { container } = render(<Converter />);

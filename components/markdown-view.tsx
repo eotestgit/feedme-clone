@@ -15,8 +15,8 @@ export function MarkdownView({ markdown }: { markdown: string }) {
             <a
               href={href}
               title={title}
-              target="_blank"
-              rel="noopener noreferrer"
+              // 각주처럼 페이지 안을 가리키는 링크는 같은 탭에서 이동한다.
+              {...(!href?.startsWith("#") && { target: "_blank", rel: "noopener noreferrer" })}
               className="underline decoration-ring underline-offset-4"
             >
               {children}
